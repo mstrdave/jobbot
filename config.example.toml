@@ -1,0 +1,47 @@
+# jobbot settings. Copy this file to config.toml and edit it; every run reads config.toml.
+
+[profile]
+resume = "resume.pdf"
+target = """New grad (B.S. Computer Science) looking for entry-level or early-career (0 to 3 years) roles:
+software engineer, backend, data engineer, ML/AI engineer, data scientist, analytics engineer."""
+
+[search]
+# A job matches if its location mentions one of these (DFW metro) ...
+locations = ["dallas", "fort worth", "arlington, tx", "irving", "plano", "frisco", "richardson", "addison",
+             "grapevine", "southlake", "las colinas", "denton", "mckinney", "allen, tx", "carrollton",
+             "coppell", "lewisville", "westlake, tx", "dfw"]
+# ... or it is remote and open to US-based candidates.
+include_remote = true
+# Annual base pay floor in USD. Jobs whose posted pay tops out below this are dropped.
+min_salary = 90000
+# Keep jobs that don't post pay (the AI estimates it). Set false to only see jobs with posted pay.
+keep_unknown_salary = true
+# The title must contain one of these ...
+title_include = ["software engineer", "software developer", "backend", "back end", "back-end", "full stack",
+                 "full-stack", "fullstack", "data engineer", "machine learning", "ml engineer", "ai engineer",
+                 "applied ai", "data scientist", "analytics engineer", "python", "platform engineer",
+                 "solutions engineer", "forward deployed", "new grad", "university grad", "early career",
+                 "developer"]
+# ... and none of these (seniority you're not ready for yet).
+title_exclude = ["senior", "sr.", "sr ", "staff", "principal", "lead", "manager", "director", "head of", "vp",
+                 "vice president", "architect", "distinguished", "intern", "iii", "iv", "manager,"]
+# The LLM scores at most this many new jobs per run.
+max_ai_scores_per_run = 60
+
+[sources]
+# Public company job boards (no login, no scraping). Add or remove company slugs.
+greenhouse = ["stripe", "datadog", "robinhood", "coinbase", "airbnb", "pinterest", "discord", "databricks",
+              "affirm", "instacart", "reddit", "dropbox", "twilio", "okta", "gitlab", "mongodb",
+              "samsara", "toast", "gusto", "tenstorrent", "sezzle", "mercury", "flexport", "ziprecruiter",
+              "waymo", "chime", "scaleai", "lyft", "asana", "vercel", "brex", "toyotaconnected",
+              "carvana", "sofi", "axon"]
+lever = ["palantir", "veeva", "zoox"]
+ashby = ["harvey", "ramp", "notion", "openai", "linear", "cohere", "perplexity", "replit", "sierra"]
+
+[adzuna]
+# Optional: Adzuna aggregates local employers (banks, airlines, Toyota, etc.).
+# Get a free app id and key at https://developer.adzuna.com and put them in .env
+# as ADZUNA_APP_ID and ADZUNA_APP_KEY. Skipped when the keys are missing.
+where = "Dallas, Texas"
+distance_km = 60
+queries = ["software engineer", "python developer", "data engineer", "machine learning engineer", "data scientist"]
