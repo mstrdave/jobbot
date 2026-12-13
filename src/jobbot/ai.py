@@ -2,7 +2,8 @@
 
 Talks to any OpenAI-compatible chat completions endpoint. The default is a local Ollama server,
 so scoring is free and nothing leaves the machine. Point LLM_BASE_URL / LLM_MODEL / LLM_API_KEY at a
-hosted provider to use a larger model instead.
+hosted provider (free tiers included) to use a larger model instead. Rate limits (HTTP 429) and brief
+server errors are retried with backoff, so free tiers with tight per-minute limits still finish a run.
 """
 
 from __future__ import annotations
@@ -10,6 +11,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -24,7 +27,10 @@ API_KEY = os.environ.get("LLM_API_KEY", "")
 PRICE_IN = float(os.environ.get("LLM_PRICE_IN", "0"))
 PRICE_OUT = float(os.environ.get("LLM_PRICE_OUT", "0"))
 TIMEOUT = float(os.environ.get("LLM_TIMEOUT", "300"))
-MAX_DESCRIPTION_CHARS = 15000
+MAX_DESCRIPTION_CHARS = int(os.environ.get("LLM_MAX_DESC_CHARS", "15000"))
+WORKERS = int(os.environ.get("LLM_WORKERS", "2"))
+MAX_RETRIES = int(os.environ.get("LLM_MAX_RETRIES", "6"))
+RETRY_STATUSES = {429, 500, 502, 503, 504}
 
 
 class FitAssessment(BaseModel):
@@ -80,10 +86,26 @@ def _post_chat(payload: dict) -> dict:
     headers = {"Content-Type": "application/json"}
     if API_KEY:
         headers["Authorization"] = f"Bearer {API_KEY}"
-    req = urllib.request.Request(f"{BASE_URL}/chat/completions", data=json.dumps(payload).encode(),
-                                 headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-        return json.loads(resp.read())
+    body = json.dumps(payload).encode()
+    for attempt in range(MAX_RETRIES + 1):
+        req = urllib.request.Request(f"{BASE_URL}/chat/completions", data=body, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                return json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            if e.code not in RETRY_STATUSES or attempt == MAX_RETRIES:
+                detail = e.read().decode(errors="replace")[:300]
+                raise RuntimeError(f"LLM endpoint returned HTTP {e.code}: {detail}") from e
+            time.sleep(_retry_delay(e.headers.get("Retry-After"), attempt))
+    raise AssertionError("unreachable")
+
+
+def _retry_delay(retry_after: str | None, attempt: int) -> float:
+    """Seconds to wait before retrying: the server's Retry-After if given, else exponential backoff."""
+    try:
+        return min(float(retry_after), 120.0)
+    except (TypeError, ValueError):
+        return min(2.0 * 2 ** attempt, 60.0)
 
 
 def _extract_json(text: str) -> str:
@@ -131,7 +153,7 @@ class Assistant:
         out.fit_score = max(0, min(100, out.fit_score))
         return out, usage
 
-    def score_many(self, jobs, workers: int = 2, on_done=None) -> list[tuple]:
+    def score_many(self, jobs, workers: int = WORKERS, on_done=None) -> list[tuple]:
         def run(job):
             try:
                 result = (job, *self.score(job), None)

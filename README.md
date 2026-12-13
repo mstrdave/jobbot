@@ -31,6 +31,18 @@ Copy `config.example.toml` to `config.toml` and edit it: resume path, pay floor,
 
 The LLM is any OpenAI-compatible chat endpoint. Defaults: `LLM_BASE_URL=http://localhost:11434/v1` (Ollama) and `LLM_MODEL=qwen3:8b`. To use a hosted model instead, set `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` in `.env`, plus `LLM_PRICE_IN` / `LLM_PRICE_OUT` (USD per million tokens) if you want cost totals.
 
+No GPU? Groq's free tier works with no code changes (free key at https://console.groq.com/keys):
+
+```
+LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_MODEL=openai/gpt-oss-120b
+LLM_API_KEY=gsk_...
+LLM_WORKERS=1
+LLM_MAX_DESC_CHARS=6000
+```
+
+Free tiers cap tokens per minute and per day. jobbot waits and retries when it hits a rate limit (HTTP 429), `LLM_WORKERS` sets how many jobs are scored at once, and `LLM_MAX_DESC_CHARS` trims long postings so more jobs fit in the daily budget. Lower `max_ai_scores_per_run` in `config.toml` if a run hits the daily cap; unscored jobs are picked up by the next run.
+
 `.env` can also hold `ADZUNA_APP_ID` / `ADZUNA_APP_KEY`. Get a free key at https://developer.adzuna.com to add local DFW employers (banks, airlines, Toyota, healthcare) that don't use the public boards.
 
 Your data stays on your machine in `config.toml`, `jobs.db`, `applications\` and `report.html` (all git-ignored).
