@@ -83,7 +83,8 @@ def resume_text(path: str) -> str:
 
 
 def _post_chat(payload: dict) -> dict:
-    headers = {"Content-Type": "application/json"}
+    # Some providers sit behind Cloudflare, which rejects the default Python-urllib user agent (error 1010).
+    headers = {"Content-Type": "application/json", "User-Agent": "jobbot/0.1"}
     if API_KEY:
         headers["Authorization"] = f"Bearer {API_KEY}"
     body = json.dumps(payload).encode()
